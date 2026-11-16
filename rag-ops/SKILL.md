@@ -5,7 +5,7 @@ description: "Operate and diagnose a configured personal-RAG corpus through its 
 
 # RAG Operations
 
-Noetrix version: 0.32.1. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.33.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the management API on `http://127.0.0.1:8052` through JSON. Use the query
 API on `http://127.0.0.1:8051` only for read-side diagnostics and verification.
@@ -208,6 +208,44 @@ Use `lexical` for a model-free low-power profile and `none` only for deliberate
 fused-order diagnostics. Do not silently downgrade a failed configured
 reranker.
 
+The same writer handles the rerank pool, the ONNX backend and the citation
+audit. Each needs a `:8051` restart:
+
+- `retrieval.rerank_pool`: how many fused candidates, best first, the reranker
+  scores (`0` = all; a call never gets fewer than its `top_k`). A candidate cut
+  here cannot be returned. The shipped value was selected for the in-process
+  MiniLM cross-encoder, but the cap applies to every rerank mode and every
+  preset: `0` keeps the pre-0.33 ranking, e.g. for `lexical`, `http` or `laya`.
+- `retrieval.cross_encoder_backend: onnx` is opt-in. It runs on CPU
+  (`retrieval.cross_encoder_device` `auto` or `cpu`), takes only MiniLM-style
+  cross-encoders (an Identity activation; any other model is refused when it
+  loads), and on first use downloads `retrieval.cross_encoder_onnx_file` from
+  the model's own Hugging Face repo, once, into the Hugging Face cache. On the
+  development machine it measured slower than torch: measure before persisting it.
+- `generation.audit_mode`: `null` keeps the legacy `generation.verify_citations`
+  meaning (`true` runs `full`, `false` runs no audit); otherwise `off`,
+  `deterministic`, `gated` or `full`. The writer quotes `off`, which YAML would
+  read as a boolean. A mode other than `full` next to `verify_citations: true`
+  fails startup. `generation.audit.min_coverage` (0 to 1) is the coverage below
+  which the deterministic check flags a citation.
+- `generation.audit.timeout_s`: for `gated` and `full`, the time limit in seconds
+  for each attempt of the audit's model call; the client's own retries come on
+  top. With those modes (or profile `strict`) in use, size
+  `mcp.timeouts_s.query` and any SDK `timeout` above retrieval + generation +
+  about three times this value, and `.compare` above that once per generated
+  branch (query-mode branches run one after another), or the caller gives up
+  before the answers the fail-soft audit keeps. `mcp.timeouts_s` is not a
+  Settings key: edit the `mcp:` block in `config.yaml` by hand and restart the
+  MCP server, which reads it at start.
+
+With `retrieval.warm_on_boot` on, read `warm_error` on `GET /health` after the
+restart: it names a failed warm-up, while the service still serves and the
+first request that needs the model tries again.
+
+Verify each of these keys after the restart instead of assuming it took: the
+values on disk through `GET :8052/api/settings`, and what ran through a
+`/search` echo (`rerank_pool`, `reranked`, `candidates`, `reranker_backend`).
+
 ## Switch experimental features on deliberately
 
 Some features are built and tested but unmeasured, so they ship **off**.
@@ -236,6 +274,10 @@ config `key` that switches it, a `label`, `what` it does, `why_off`, what stays
   `gate_threshold` fields on the query API let it be exercised without persisting
   anything.
 - Experimental means unmeasured. Do not present either feature as an improvement.
+
+## Enabling codemode
+
+`noetrix_codemode` (the MCP tool that runs an agent-written Python script against an allowlist of read routes) ships off and is Windows only in this version. Turning it on is the operator's decision, never the agent's own: read the "Codemode" section of `docs/mcp.md` to the operator first, its "Does NOT protect against" list in particular, and confirm. Then: `RAG_API_TOKEN` set in `.env` and both services restarted, `mcp.codemode.enabled: true` in `config.yaml`, the MCP server restarted, and a `noetrix_health` call: when the tool is not listed, `tools.not_loaded.noetrix_codemode` names the condition that failed. Do not add a generating or non-read route to `mcp.codemode.allow`. codemode contains a buggy script; it is not a boundary against a hostile one.
 
 ## Queue and monitor jobs
 

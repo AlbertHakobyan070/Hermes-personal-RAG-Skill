@@ -5,7 +5,7 @@ description: Retrieve grounded, cited answers from a configured Obsidian-vault R
 
 # Personal RAG
 
-Noetrix version: 0.32.1. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.33.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the warm query API on `http://127.0.0.1:8051` through JSON. Prefer the
 API to browser automation or a cold one-shot CLI. Keep every substantive claim
@@ -124,9 +124,10 @@ core control surface:
 |---|---|
 | `q` | Supply the required question. |
 | `preset` | Select a configured retrieval bundle discovered from `/schema` or `/config`. |
+| `profile` | Say how much work to spend: a named bundle of these fields from `/schema` (`profiles`). Any field you send beats it. See "Pick a profile by what the answer must carry". |
 | `auto_preset` | Leave `true` for intent-based preset selection; send `false` for a config-only baseline. |
 | `top_k` | Control how many reranked chunks survive. |
-| `dense_top_k` / `sparse_top_k` | Widen vector/BM25 candidate pools before fusion and reranking. |
+| `dense_top_k` / `sparse_top_k` | Widen vector/BM25 candidate pools before fusion. Under the `rerank_pool` cap a candidate only the widened tail found fuses low and is cut before the reranker: send `rerank_pool: 0` (or `profile: "strict"`) on the same call. |
 | `hyde` | Force hypothetical-answer expansion on or off. |
 | `hype` | Add the hypothetical-question lane when its index exists. |
 | `omnisearch` | Fuse live-vault results when the configured Obsidian service is available. |
@@ -134,6 +135,7 @@ core control surface:
 | `neighbor_context` | Add adjacent PDF pages as supplementary context. |
 | `rerank` | Override the method with a mode reported by `/schema`. `laya` is experimental and is listed even when it is off: see "Treat experimental features as off until shown on". |
 | `rerank_instruction` | State the ranking criterion in plain language. Reorders the candidate pool; never filters it. |
+| `rerank_pool` | How many fused candidates, best first, the reranker scores (`0` = all; never fewer than `top_k`). A candidate cut here cannot be returned. Leave it to the config or the profile unless a known source goes missing. |
 | `lane_weights` | Reweight individual fusion lanes, e.g. `{"sparse": 1.5}`. Merges lane by lane over config and preset; every lane defaults to `1.0`. Read the lane names from `/schema`. |
 | `lanes` | Restrict the call to a subset of the fusion lanes (names from `/schema`). It only restricts: a lane outside the list does not run, and a conditional lane (code, scope, `omnisearch`, `hype`) still needs its own trigger. Use it to isolate a lane while diagnosing, not as a default. |
 | `metadata_boost` | Tri-state: force the course/domain/tag boost on or off for this call; omit it to follow config. |
@@ -143,6 +145,7 @@ core control surface:
 | `retrieve_only` | Skip generation on `/query` and return evidence. |
 | `provider` / `model` | Select a configured generation backend/model for `/query`; never inject an endpoint or secret. |
 | `max_tokens` | Bound answer generation, not retrieval. Avoid truncating the citation/confidence footer. |
+| `audit_mode` | `/query`, `/answer` and query-mode `/compare`: the citation audit for this answer, `off`, `deterministic` (free checks), `gated` or `full` (one more model call that reads the answer against all its sources). |
 
 Treat optional booleans as tri-state controls: omit them to preserve
 config/preset behavior, send `true` to force them on, and send `false` to force
@@ -152,6 +155,19 @@ intended override.
 Use `auto_preset:false` when constructing a true baseline. An omitted preset can
 otherwise auto-select a code-oriented bundle when the query looks like a code
 request.
+
+### Pick a profile by what the answer must carry
+
+- `profile: "fast"` for lookups and file discovery: fused order, no reranker, no
+  LLM step.
+- No profile otherwise: the configured defaults.
+- `profile: "strict"` for an answer that will be quoted: the full rerank pool and
+  the `full` citation audit's model call. `audit_mode: "full"` alone adds that
+  audit on the configured pool.
+
+A preset says what shape the question has and a profile how much work to spend;
+send both when both matter. Read the live profile names from `/schema` before
+using one: an unknown name is refused like an unknown preset.
 
 Discover common preset behavior live. Typically:
 
@@ -358,6 +374,10 @@ Inspect:
 - `sources` for all evidence shown to generation.
 - `retrieval` for the effective preset, lanes, reranker, gate, timings, and context behavior.
 - `generation` for the resolved backend, protocol, model, and usage metadata.
+- `audit` and `verification` when an audit ran: `audit.flagged` and `reasons`
+  come from the free checks; `audit.overall`, `verification` and each citation's
+  `supported` from the model call, `null` when it did not run. `audit.error`
+  says why that call failed; the answer survives it.
 
 Present the answer, confidence, and cited labels. Mention important uncited
 evidence separately. Preserve evidence IDs when the result will be compared,
@@ -393,7 +413,7 @@ curl http://127.0.0.1:8051/compare/options
 ```
 
 - `branch_limits` — the real `min`, `search` and `query` caps, as enforced.
-- `dimensions` — one comparable axis each (`preset`, `reranker`, `provider`),
+- `dimensions` — one comparable axis each (`preset`, `profile`, `reranker`, `provider`),
   carrying the `mode` that axis requires and its list of branch objects.
 - Post 2 or more branches from **one** dimension, with that dimension's `mode`.
 
@@ -468,7 +488,9 @@ Climb this ladder only while each step adds value:
 2. Name the intended scope or user tag explicitly in `q`.
 3. Select the preset that matches concept, code, or synthesis intent.
 4. Raise `dense_top_k` and/or `sparse_top_k` when the expected source never
-   enters the candidate set.
+   enters the candidate set, and send `rerank_pool: 0` (or `profile: "strict"`)
+   on the same call: under the shipped cap the widened tail fuses low and is cut
+   before the reranker.
 5. Raise `top_k` when the expected source appears but falls below the final
    cutoff.
 6. Send `hyde:true` for paraphrased conceptual questions (HyDE is off by
@@ -567,7 +589,7 @@ provider-key workflow.
 | `retrieval.cold:true` | The call loaded the index or a model. Its `timings` are not steady state; repeat it. |
 | Right topic, wrong kind of material | Send `rerank_instruction`; verify `rerank_instruction_applied:true`. |
 | `rerank_instruction_applied:false` | The mode is `lexical`, `none` or `laya`, which ignore it. Switch to `cross_encoder` or `http`. |
-| Expected source absent from `/search` | Widen candidate pools, name scope/tags, try HyPE, and rephrase. |
+| Expected source absent from `/search` | Widen candidate pools together with `rerank_pool: 0` (or `profile: "strict"`), since under the shipped cap only the first `rerank_pool` fused candidates reach the reranker; name scope/tags, try HyPE, and rephrase. |
 | Relevant source appears below cutoff | Raise `top_k`. |
 | Relevant evidence is fragmentary | Enable parent/neighbor context or use a synthesis preset. |
 | Code query returns lecture prose | Use a code preset or explicit code wording; if HyDE is on, send `hyde:false`. |

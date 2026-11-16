@@ -5,7 +5,7 @@ description: "Gather grounded, cited, multi-hop evidence from the user's indexed
 
 # Noetrix Navigator
 
-Noetrix version: 0.32.1. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
+Noetrix version: 0.33.0. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
 
 An operating procedure for getting evidence out of the vault and turning it
 into a cited answer. The details behind each step (fields, failure codes,
@@ -20,7 +20,8 @@ JSON bodies below are the same either way.
 1. `noetrix_health` (`GET /health`): ready, and which `generated_mode` is active.
 2. `noetrix_read` with op `GET /schema`: read
    `experimental.features.graph_rag.enabled` (can you walk the graph?) and the
-   live preset names. Do not guess either.
+   live preset and profile names (`presets`, `profiles`). Do not guess any of
+   them.
 
 ## 1. Type the question, pick the strategy
 
@@ -181,6 +182,18 @@ per concept, per entity or per source, and `"parent_context": true` (notes) or
 - One evidence pack instead of many searches; `noetrix_search` before
   `noetrix_query` (`POST /query`), which spends a generation call and is for a
   written deliverable only.
+- `"profile": "fast"` on `noetrix_search`, or on a graph-off
+  `noetrix_evidence_pack`, for lookups and file discovery: fused order, no
+  reranker, the cheapest call. Not on a graph-on pack: with no reranker the
+  walked chunks queue behind the search hits and are cut at `"top_k"`. And not
+  on a pack while the config sets `evidence_pack.min_score`: that floor needs a
+  scoring rerank mode, so the pack answers `400`; an explicit `"rerank"` beats
+  the profile. Leave the profile out otherwise.
+- For an answer that will be quoted, `noetrix_query` with `"profile": "strict"`:
+  the full rerank pool, and one more model call that checks the answer's
+  citations against all its sources (`"audit_mode": "full"` alone adds that call
+  on the configured pool). Read `audit` and each citation's `supported` before
+  quoting it.
 - A pack runs a search and a rerank per sub-question, so it is the slow call
   (many seconds). With the graph on, each sub-question also seeds, walks and
   reranks again, one after another, so keep graph-on sub-questions few.
