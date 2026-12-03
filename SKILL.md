@@ -5,7 +5,7 @@ description: Retrieve grounded, cited answers from a configured Obsidian-vault R
 
 # Personal RAG
 
-Noetrix version: 0.33.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.34.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the warm query API on `http://127.0.0.1:8051` through JSON. Prefer the
 API to browser automation or a cold one-shot CLI. Keep every substantive claim
@@ -413,12 +413,14 @@ curl http://127.0.0.1:8051/compare/options
 ```
 
 - `branch_limits` — the real `min`, `search` and `query` caps, as enforced.
-- `dimensions` — one comparable axis each (`preset`, `profile`, `reranker`, `provider`),
-  carrying the `mode` that axis requires and its list of branch objects.
+- `dimensions` — one comparable axis each (`preset`, `profile`, `reranker`, `provider`,
+  `model`), carrying the `mode` that axis requires and its list of branch objects.
+  `model` has one query-mode branch per model in each provider's `models:` list,
+  so a comparison of models needs no hand-built branches.
 - Post 2 or more branches from **one** dimension, with that dimension's `mode`.
 
-Unavailable backends are **listed and marked**, not hidden. A provider branch
-carries `available` and, when false, `unavailable_reason` naming the missing
+Unavailable backends are **listed and marked**, not hidden. A provider or model
+branch carries `available` and, when false, `unavailable_reason` naming the missing
 credential. Never post an unavailable branch and report its failure as a
 finding about the model; drop it, or say the comparison could not include it.
 

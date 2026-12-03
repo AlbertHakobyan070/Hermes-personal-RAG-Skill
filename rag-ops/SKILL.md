@@ -5,7 +5,7 @@ description: "Operate and diagnose a configured personal-RAG corpus through its 
 
 # RAG Operations
 
-Noetrix version: 0.33.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.34.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the management API on `http://127.0.0.1:8052` through JSON. Use the query
 API on `http://127.0.0.1:8051` only for read-side diagnostics and verification.
@@ -232,8 +232,9 @@ audit. Each needs a `:8051` restart:
   for each attempt of the audit's model call; the client's own retries come on
   top. With those modes (or profile `strict`) in use, size
   `mcp.timeouts_s.query` and any SDK `timeout` above retrieval + generation +
-  about three times this value, and `.compare` above that once per generated
-  branch (query-mode branches run one after another), or the caller gives up
+  about three times this value, and `.compare` above the retrieval of every
+  branch plus one generation with its audit (query-mode branches retrieve one at
+  a time, then answer at once), or the caller gives up
   before the answers the fail-soft audit keeps. `mcp.timeouts_s` is not a
   Settings key: edit the `mcp:` block in `config.yaml` by hand and restart the
   MCP server, which reads it at start.
