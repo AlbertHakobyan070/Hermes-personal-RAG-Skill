@@ -5,7 +5,7 @@ description: Retrieve grounded, cited answers from a configured Obsidian-vault R
 
 # Personal RAG
 
-Noetrix version: 0.35.1. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.35.2. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the warm query API on `http://127.0.0.1:8051` through JSON. Prefer the
 API to browser automation or a cold one-shot CLI. Keep every substantive claim
@@ -226,6 +226,12 @@ Seed it one of two ways, never both in one call:
   from evidence the user has seen.
 
 Supplying both, or neither, is a `400`. So is an unknown seed id.
+
+The walk also covers the vault's staged knowledge maps (`graph.knowledge_maps`,
+on by default). A map node has `kind: "map"`, `map_title`, its `pages` and a
+generated summary, and its id looks like `km:<map>#<node>`, which `seeds` also
+accept. Its `routed_ids` are the PDF chunks on its quoted pages. Cite those
+chunks, never the map node's summary.
 
 No LLM runs. The response carries the nodes, the tree that was walked with each
 edge's label and direction, the edges that loop back onto nodes already reached,

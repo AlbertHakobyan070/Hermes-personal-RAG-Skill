@@ -5,7 +5,7 @@ description: "Operate and diagnose a configured personal-RAG corpus through its 
 
 # RAG Operations
 
-Noetrix version: 0.35.1. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.35.2. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the management API on `http://127.0.0.1:8052` through JSON. Use the query
 API on `http://127.0.0.1:8051` only for read-side diagnostics and verification.
@@ -638,6 +638,34 @@ curl -X POST http://127.0.0.1:8052/api/documents/delete -H "Content-Type: applic
 
 Report dense, sparse, and JSONL effects returned by the endpoint. Stop on any
 partial failure and surface it; do not hide it with cleanup or a broad rebuild.
+
+## Track and update changed documents (versioning)
+
+Off by default. `GET /api/versions/status` says whether `versioning.enabled`
+is on, and every other versions call refuses with a `400` naming that key
+while it is off. Switching it on is a settings change: confirm it with the user.
+
+1. Scan: `POST /api/versions/scan` with `{"scope": "all"}` (or `"monitored"`,
+   or a vault folder) queues a `versions_scan` job. Wait for it, then read
+   `GET /api/versions/changes`. It lists the rows that are not unchanged, each
+   with `state`, indexed and current size and mtime, and `updatable` / `why_not`.
+2. Documents indexed before versioning are `unknown`. Give them a baseline
+   with `POST /api/versions/adopt` and `{"all_unknown": true, "verify": true}`.
+   Report the `differs` list: those documents stay unknown.
+3. Plan before you update: `POST /api/versions/plan` with
+   `{"source_files": [...]}` or `{"all_modified": true}`. Show the user the
+   per-file counts (`reembed`, `new`, `vanished`) and every `why_not`.
+4. Only after the user confirms, `POST /api/versions/update` with the same
+   selection. Send `confirm_embeds: true` only when the user accepted an
+   `over_cap` plan. It is index-changing: restart `:8051` afterwards unless
+   auto-restart is on.
+5. History depth: `POST /api/versions/keep` with
+   `{"source_files": [...], "keep": N}`, or `null` for the default
+   (`versioning.keep_history`). It is `destructive`: lowering it deletes kept
+   versions, so confirm first.
+
+Never pass `allow_unknown` on your own: it updates a document whose indexed
+bytes were never recorded. PDFs are detect-only.
 
 ## Switch or forget vault registrations
 

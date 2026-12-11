@@ -5,7 +5,7 @@ description: "Gather grounded, cited, multi-hop evidence from the user's indexed
 
 # Noetrix Navigator
 
-Noetrix version: 0.35.1. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
+Noetrix version: 0.35.2. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
 
 An operating procedure for getting evidence out of the vault and turning it
 into a cited answer. The details behind each step (fields, failure codes,
@@ -94,6 +94,8 @@ What the engine does not do, so do not promise it:
    both when the bound matters. When the answer depends on one drawn edge (a
    contrast, a prerequisite), run this walk alone as well: the edge's page can
    be in the pack's pool and still lose the rerank to `"top_k"`.
+   Nodes with `kind: "map"` come from a staged knowledge map: their
+   `routed_ids` are the PDF chunks to cite, and their summaries are generated.
 3. Optionally gate the frontier with `"min_score"` on the evidence pack, so
    walked items below it do not count as coverage (`dropped_below_min_score`
    says how many went). It is in the reranker's units and no value is known to
