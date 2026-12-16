@@ -5,7 +5,7 @@ description: "Gather grounded, cited, multi-hop evidence from the user's indexed
 
 # Noetrix Navigator
 
-Noetrix version: 0.35.2. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
+Noetrix version: 0.36.0. The server's `GET /health` reports its own `version`; when the two differ, this procedure may name tools or fields that server lacks.
 
 An operating procedure for getting evidence out of the vault and turning it
 into a cited answer. The details behind each step (fields, failure codes,
@@ -28,7 +28,10 @@ JSON bodies below are the same either way.
 Every row below is one `noetrix_evidence_pack` (`POST /evidence_pack`) or
 `noetrix_search` (`POST /search`) call. "Graph on" rows need
 `graph_rag.enabled: true`; with it off, use the "graph off" column, because a
-`"graph": true` call answers `503`.
+`"graph": true` call answers `503`. A graph walk also needs a reranker to merge
+the walked chunks with the search hits: under `rerank: "none"` (the `fast`
+profile, or a vault whose `retrieval.rerank_mode` is `none`) a `"graph": true`
+call answers `400` saying so; use the "graph off" column there.
 
 | Intent | Call | Graph on | Graph off |
 |---|---|---|---|

@@ -5,7 +5,7 @@ description: "Operate and diagnose a configured personal-RAG corpus through its 
 
 # RAG Operations
 
-Noetrix version: 0.35.2. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.36.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the management API on `http://127.0.0.1:8052` through JSON. Use the query
 API on `http://127.0.0.1:8051` only for read-side diagnostics and verification.
@@ -303,7 +303,8 @@ Use the schema-defined parameters for common operations such as:
 `engine_update` (`mutating`, `name`: one of the rows of `GET
 /api/fetch-engines`) upgrades that one package in the console's own Python
 environment and then installs its browser. It changes the runtime, so run
-`POST /api/fetch-engines/{name}/check` first and show the user its `changes`
+`POST /api/fetch-engines/{name}/check` first (itself `mutating`: it runs a
+package-manager dry run against PyPI) and show the user its `changes`
 (every package the upgrade would move, from a dry run) before asking for
 approval. Inside a container the upgrade lasts only until the image is
 rebuilt; there, bump the pin in `requirements.txt` instead.
