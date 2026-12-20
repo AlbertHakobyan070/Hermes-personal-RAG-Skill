@@ -5,7 +5,7 @@ description: "Operate and diagnose a configured personal-RAG corpus through its 
 
 # RAG Operations
 
-Noetrix version: 0.37.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
+Noetrix version: 0.38.0. The server's `GET /health` reports its own `version`; when the two differ, this playbook may describe endpoints that server lacks, or miss newer ones.
 
 Drive the management API on `http://127.0.0.1:8052` through JSON. Use the query
 API on `http://127.0.0.1:8051` only for read-side diagnostics and verification.
@@ -619,7 +619,12 @@ curl -X POST http://127.0.0.1:8052/api/documents/retag -H "Content-Type: applica
 
 Use only schema-supported domain, course, add-tag, and remove-tag fields. Report
 matched documents and updated chunks. Restart or rebuild only when the endpoint
-or returned message says the warm/sparse state requires it.
+or returned message says the warm/sparse state requires it. Read a `409`'s
+`error`. A queued or running index job: wait for it, then repeat. A collection
+being built: follow the way out it names (a build that was interrupted, or a
+`--limit` run, does not finish by waiting). In both cases nothing was changed. A
+chunk file that could not be rewritten: some files may already have the new
+labels, so repeat the same request once nothing holds the file.
 
 ## Delete indexed documents safely
 
